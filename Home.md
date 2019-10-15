@@ -20,9 +20,12 @@ Institute of Cybernetics, Estonian Academy of Sciences,Tallinn
 
 ```
 TO: tyugu@ieee.org
-
-I'm interested in experimenting with mixing your CP approach and Marvin Minsky frame model for commercial, mobile, and embedded software & hardware (IoT) systems development. The site has a lot of materials and links on the theme, but I'd like to track discussions of people involved in current works on concept programming.
 ```
+
+> I'm interested in experimenting with mixing your CP approach and Marvin Minsky frame model for commercial, 
+> mobile, and embedded software & hardware (IoT) systems development. The site has a lot of materials and links on 
+> the theme, but I'd like to track discussions of people involved in current works on concept programming.
+
 
 In this working bloc (as [c]oding [blo]g) you can find a lot of concrete applications of CP methodology interleaved with huge amount of thinking about all projects I worked on from the end of 2019 as a freelancer and **legacy raker** (*).
 
