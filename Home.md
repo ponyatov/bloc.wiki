@@ -29,7 +29,7 @@ TO: tyugu@ieee.org
 
 In this working bloc (as [c]oding [blo]g) you can find a lot of concrete applications of CP methodology interleaved with huge amount of thinking about all projects I worked on from the end of 2019 as a freelancer and **legacy raker** (*).
 
-#### legacy \[code\]raker
+### legacy \[code\]raker
 
 I introduce the new programming-related profession: the **legacy \[code\]raker**: a specially dedicated specialist which has a target of old software projects reborning and support.
 
@@ -42,7 +42,7 @@ The core of my CP system is a homoiconic model uses directed graphs of objects a
 %%writefile metaL.py
 
 import os,sys
-import graphviz
+from graphviz import Digraph
 ```
 
     Overwriting metaL.py
@@ -89,9 +89,9 @@ Factically, we don't need any text programming languages at all, as these object
     def __repr__(self):
         return self.dump()
     # full tree-form dump
-    def dump(self,depth=0,prefix='',voc=True,stack=True):
+    def dump(self,depth=0,prefix='',voc=True,stack=True,test=False):
         # subtree header
-        tree = self._pad(depth) + self.head(prefix)
+        tree = self._pad(depth) + self.head(prefix=prefix,test=test)
         # infty recursion block
         if not depth: Frame._dumped = []
         if self in Frame._dumped: return tree + ' _/'
@@ -99,16 +99,18 @@ Factically, we don't need any text programming languages at all, as these object
         # slots
         if voc:
             for i in self.slot:
-                tree += self.slot[i].dump(depth+1,prefix='%s = '%i)
+                tree += self.slot[i].dump(depth+1,prefix='%s = '%i,test=test)
         # nested as subtrees
         if stack:
             for j in self.nest:
-                tree += j.dump(depth+1)
+                tree += j.dump(depth+1,test=test)
         # resulting subtree
         return tree
     # short-form dump: <T:V> header only
-    def head(self,prefix=''):
-        return '%s<%s:%s> @%x' % (prefix,self.type,self._val(),id(self))
+    def head(self,prefix='',test=False):
+        header = '%s<%s:%s>' % (prefix,self.type,self._val())
+        if not test: header += ' @%x' % id(self)
+        return header
     # pad tree with tabs with given depth
     def _pad(self,depth):
         return '\n' + '\t' * depth
@@ -146,6 +148,29 @@ Factically, we don't need any text programming languages at all, as these object
     Appending to metaL.py
 
 
+## pytest
+
+I prefer to use `pytest` unit testing framework: it is simple and light.
+
+* https://www.guru99.com/pytest-tutorial.html
+* (ru) https://medium.com/@dmrlx/%D0%B2%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5-%D0%B2-pytest-cc6175c7d0dc
+
+
+```python
+%%writefile -a metaL.py
+
+# class Frame:
+
+    # method returns simplified tree dump for py.tests
+    def test(self):
+        return self.dump(test=True)
+```
+
+    Appending to metaL.py
+
+
+This method provides simplified dump to compare it with constant string in tests.
+
 
 ```python
 from metaL import *
@@ -159,18 +184,46 @@ print( Frame('Hello') // Frame('World') << Frame('slot') )
 ```
 
     
-    <frame:Hello> @7f06c00da0f0
-    	slot = <frame:slot> @7f06c00da1d0
-    	<frame:World> @7f06c00da160
+    <frame:Hello> @7f32d0da1be0
+    	slot = <frame:slot> @7f32d1605160
+    	<frame:World> @7f32d0da1c18
 
 
 It is not good to use the sample code as above to show how some software library works. The widely adopted method, which is required to write any production software is testing. Tests also show every feature of a library, how to use it, how not to use it, what preparations must be done, and what input formats are needed.
 
-## pytest
 
-I prefer to use `pytest` unit testing framework: it is simple and light.
+```python
+%%writefile test_metaL.py
 
-* (ru) https://medium.com/@dmrlx/%D0%B2%D0%B2%D0%B5%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5-%D0%B2-pytest-cc6175c7d0dc
+import pytest
+
+from metaL import *
+
+def test_hello():
+    assert (
+        Frame('Hello') // Frame('World') << Frame('slot') ).test() == \
+        '\n<frame:Hello>\n\tslot = <frame:slot>\n\t<frame:World>'
+
+```
+
+    Overwriting test_metaL.py
+
+
+
+```python
+!py.test -v test_metaL.py
+```
+
+    [1m============================= test session starts ==============================[0m
+    platform linux -- Python 3.5.3, pytest-5.2.1, py-1.8.0, pluggy-0.13.0 -- /home/dpon/bloc/bin/python3
+    cachedir: .pytest_cache
+    rootdir: /home/dpon/bloc
+    collected 1 item                                                               [0m
+    
+    test_metaL.py::test_hello [32mPASSED[0m[36m                                         [100%][0m
+    
+    [1m[32m============================== 1 passed in 0.10s ===============================[0m
+
 
 ## Why Python? What about the technology stack
 
@@ -231,16 +284,16 @@ When you go into contract development, your CP system must provide cross-languag
 
 
 ```python
-from graphviz import Digraph
+#from graphviz import Digraph
 dot = Digraph() ; dot.attr(rankdir='LR',size='10,5')
 with dot.subgraph(name='cluster_0') as dotc:
     dotc.node('l','legacy')
     dotc.node('x','next gen system')
 dot.node('f','source code\nframe model')
-dot.edge('l','f',label='C#/Java/*SQL\nDelphi/1C')
+dot.edge('l','f',label='C# Java *SQL\nDelphi 1C\nC++/Makefile')
 dot.node('t','analysis and\ntransformations')
 dot.edge('f','t','frame graph\nknowledge database')
-dot.node('s','submodel\n in synthesizable\n executable data subset')
+dot.node('s','submodel\n in synthesizable\n executable data\n subset')
 dot.edge('t','s')
 dot.edge('s','l','source code and autogenerated tests')
 #dot.edge('s','x')
@@ -250,6 +303,6 @@ dot
 
 
 
-![svg](output_37_0.svg)
+![svg](output_41_0.svg)
 
 
