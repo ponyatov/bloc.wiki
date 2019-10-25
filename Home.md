@@ -60,6 +60,7 @@ from graphviz import Digraph
 ```python
 %%writefile -a metaL.py
 
+# Marvin Minsky's extended frame model
 class Frame:
     def __init__(self,V):
         # type/class tag
@@ -167,9 +168,18 @@ Factically, we don't need any text programming languages at all, as these object
     ## ( a b -- a )
     def pop(self):
         return self.nest.pop(-1)
+    ## ( a b -- b )
+    def pip(self):
+        return self.nest.pop(-2)
     ## ( a b -- a b )
     def top(self):
         return self.nest[-1]
+    ## ( a b -- a b )
+    def tip(self):
+        return self.nest[-2]
+    ## ( a b -- )
+    def dropall(self):
+        self.nest = [] ; return self    
 ```
 
     Appending to metaL.py
@@ -190,8 +200,8 @@ I prefer to use `pytest` unit testing framework: it is simple and light.
 # class Frame:
 
     # method returns simplified tree dump for py.tests
-    def test(self):
-        return self.dump(test=True)
+    def test(self,voc=True):
+        return self.dump(voc=voc,test=True)
 ```
 
     Appending to metaL.py
@@ -212,9 +222,9 @@ print( Frame('Hello') // Frame('World') << Frame('slot') )
 ```
 
     
-    <frame:Hello> @7f2740094198
-    	slot = <frame:slot> @7f27400942b0
-    	<frame:World> @7f2740094208
+    <frame:Hello> @7f039060aa90
+    	slot = <frame:slot> @7f039060ab70
+    	<frame:World> @7f039060ab00
 
 
 It is not good to use the sample code as above to show how some software library works. The widely adopted method, which is required to write any production software is testing. Tests also show every feature of a library, how to use it, how not to use it, what preparations must be done, and what input formats are needed.
@@ -252,16 +262,16 @@ class TestFrame:
 ```
 
     [1m============================= test session starts ==============================[0m
-    platform linux -- Python 3.5.3, pytest-5.2.1, py-1.8.0, pluggy-0.13.0 -- /home/dpon/bloc/bin/python3
+    platform linux -- Python 3.5.3, pytest-5.2.1, py-1.8.0, pluggy-0.13.0 -- /home/ponyatov/bloc/bin/python3
     cachedir: .pytest_cache
-    rootdir: /home/dpon/bloc
+    rootdir: /home/ponyatov/bloc
     collected 3 items                                                              [0m
     
     test_metaL.py::TestFrame::test_empty [32mPASSED[0m[36m                              [ 33%][0m
     test_metaL.py::TestFrame::test_hello [32mPASSED[0m[36m                              [ 66%][0m
     test_metaL.py::TestFrame::test_operators [32mPASSED[0m[36m                          [100%][0m
     
-    [1m[32m============================== 3 passed in 0.14s ===============================[0m
+    [32m[1m============================== 3 passed in 0.08s ===============================[0m
 
 
 ## Why Python? What about the technology stack
@@ -359,10 +369,10 @@ dot.edge('Primitive','Number') ; dot.edge('Number','Integer')
 dot.edge('Integer','Hex') ; dot.edge('Integer','Bin')
 dot.edge('Frame','Container')
 dot.edge('Container','Vector') ; dot.edge('Container','Stack')
-dot.edge('Container','Dict') ; dot.edge('Container','Set')
+dot.edge('Container','Dictionary') ; dot.edge('Container','Set')
 dot.edge('Container','Queue')
 dot.edge('Frame','Active')
-dot.edge('Active','Cmd') ; dot.edge('Active','VM') ; dot.edge('Active','Seq')
+dot.edge('Active','Command') ; dot.edge('Active','VM') ; dot.edge('Active','Sequence')
 dot.edge('Frame','IO')
 dot.edge('IO','Dir') ; dot.edge('IO','File') ; dot.edge('IO','Net')
 dot.edge('Net','IP') ; dot.edge('Net','Port') ; dot.edge('Net','Web')
@@ -405,31 +415,47 @@ dot
 
 The key property of all primitive objects is they all **evaluate to itself**.
 
+Short names were selected to make dumps readable on the tiny LCD text screens (something like 16x2), and also it means objects subset from the `metaL` core languages.
+
 
 ```python
 %%writefile -a metaL.py
 
-# primitive scalar data types
+# `Primitive` scalar data types
 # close to low-level (hardware or implementation language)
-class Primitive(Frame):
+class Prim(Frame):
     def eval(self,ctx): # to itself
         ctx // self
 
-# names other objects
-class Symbol(Primitive): pass
+# `Symbol` names other objects
+class Sym(Prim): pass
 
-# text string (multiline)
-class String(Primitive): pass
+# text `String` (multiline)
+class Str(Prim): pass
 
-# floating point number
-class Number(Primitive): pass
+# floating point `Number`
+class Num(Prim):
+    def __init__(self,V):
+        Prim.__init__(self,float(V))
 
-# integer numbers
-class Integer(Number): pass
-# hexadecimal machine number
-class Hex(Integer): pass
-# binary string/number
-class Bin(Integer): pass
+# `Integer` numbers
+class Int(Num):
+    def __init__(self,V):
+        Prim.__init__(self,int(V))
+
+# `Hex`adecimal machine number
+class Hex(Int):
+    def __init__(self,V):
+        Prim.__init__(self,int(V[2:],0x10))
+    def _val(self):
+        return hex(self.val)
+
+# `Bin`ary string/number
+class Bin(Int):
+    def __init__(self,V):
+        Prim.__init__(self,int(V[2:],0x02))
+    def _val(self):
+        return bin(self.val)
 ```
 
     Appending to metaL.py
@@ -439,23 +465,23 @@ class Bin(Integer): pass
 ```python
 %%writefile -a metaL.py
 
-# data containers
-class Container(Frame): pass
+# data `Container`s
+class Cont(Frame): pass
 
-# ordered variable-size vector
-class Vector(Container): pass
+# ordered variable-size `Vector`
+class Vector(Cont): pass
 
 # LIFO: push/pop interface
-class Stack(Container): pass
+class Stack(Cont): pass
 
 # FIFO: put/get interface
-class Queue(Container): pass
+class Queue(Cont): pass
 
 # associative array
-class Dict(Container): pass
+class Dict(Cont): pass
 
 # single-element
-class Set(Container): pass
+class Set(Cont): pass
 
 ```
 
@@ -469,7 +495,7 @@ class Set(Container): pass
 class TestPrimitive:
 
     def test_symbol(self):
-        assert Symbol('test').test() == '\n<symbol:test>'
+        assert Sym('test').test() == '\n<sym:test>'
 
 ```
 
@@ -613,15 +639,40 @@ Each object graph node aka **Frame is a universal data container**.
 
 Any node can store any other data packed in additional fields -- it is enough to inherit a new class from the base Frame, if dynamic languages like Pyhon frame object can be extended unlimited.
 
+# EDS: Executable Data Structure (c) approach
+
 
 ```python
 %%writefile -a metaL.py
 
 # classes subset required to implement EDS: Executable Data Structure (c)
 class Active(Frame): pass
+```
 
-# VM command which wraps Python function(context)
-class Cmd(Active): pass
+    Appending to metaL.py
+
+
+
+```python
+%%writefile -a metaL.py
+
+# VM `Command` which wraps Python function(context)
+class Cmd(Active):
+    # use function name as .val
+    def __init__(self,F):
+        Active.__init__(self,F.__name__)
+        self.fn = F
+    # apply stored function to context
+    def eval(self,ctx):
+        self.fn(ctx)        
+```
+
+    Appending to metaL.py
+
+
+
+```python
+%%writefile -a metaL.py
 
 # context = virtual machine
 # represents FORTH-like execution context: vocabulary + stack + set of commands works over VM state
@@ -634,7 +685,7 @@ class VM(Active):
         if callable(F): return self << Cmd(F)
         else: return Active.__lshift__(self,F)
 
-# sequence: every element in nest[] executes one by one on a single provided context
+# `Sequence`: every element in nest[] executes one by one on a single provided context
 class Seq(Active,Vector): pass
 ```
 
@@ -647,7 +698,11 @@ class Seq(Active,Vector): pass
 
 # global FORTH-like virtual machine
 
-vm = VM('metaL')
+vm = VM('metaL') ; vm['vm'] = vm
+
+# BYE ( -- ) stop system
+def BYE(ctx): sys.exit(0)
+vm << BYE
 ```
 
     Appending to metaL.py
@@ -655,8 +710,62 @@ vm = VM('metaL')
 
 
 ```python
-
+%%writefile py.py
+from metaL import *
+print(vm)
 ```
+
+    Overwriting py.py
+
+
+
+```python
+!python py.py
+```
+
+    
+    <vm:metaL> @7f8d087470f0
+    	vm = <vm:metaL> @7f8d087470f0 _/
+    	BYE = <cmd:BYE> @7f8d08756a20
+
+
+## Debug
+
+
+```python
+%%writefile -a metaL.py
+
+# debug
+
+# ? ( -- ) print current VM stack and continue execution
+def Q(ctx): print(ctx.dump(voc=False))
+vm['?'] = Q
+
+# ?? ( -- ) print full VM state and stop the system
+def QQ(ctx): print(ctx) ; BYE(ctx)
+vm['??'] = QQ
+```
+
+    Appending to metaL.py
+
+
+## Stack operations
+
+
+```python
+%%writefile -a metaL.py
+
+# stack operations
+
+# . ( a b c -- ) drop all data from the stack
+def DOT(ctx): ctx.dropall()
+vm['.'] = DOT
+```
+
+    Appending to metaL.py
+
+
+**Use `.` word at the end of every logical code block** in your scripts -- it will save you from surprises.
 
 ## PLY-based parser: There is no-syntax 
 
@@ -680,23 +789,78 @@ The difference is a user use case: you will not break your hands with hours of a
 
 import ply.lex as lex
 
-tokens = ['symbol','number']
+tokens = ['sym','num','int','hex','bin']
 
 t_ignore = ' \t\r\n'
 t_ignore_comment = r'[\#\\].*'
 
-def t_number(t):
-    r'[+\-]?[0-9]+(\.[0-9]*)?([eE][+\-][0-9]+)?'
-    return Number(t.value)
+def t_hex(t):
+    r'0x[0-9a-fA-F]+'
+    return Hex(t.value)
 
-def t_symbol(t):
-    r'[^ \t\r\n\#\\]+'
-    return Symbol(t.value)
+def t_bin(t):
+    r'0b[01]+'
+    return Bin(t.value)
+
+def t_num(t):
+    r'[+\-]?[0-9]+\.[0-9]*([eE][+\-][0-9]+)?'
+    return Num(t.value)
+
+def t_num_exp(t):
+    r'[+\-]?[0-9]+[eE][+\-][0-9]+'
+    return Num(t.value)
+
+def t_int(t):
+    r'[+\-]?[0-9]+'
+    return Int(t.value)
+
+def t_sym(t):
+    r'(`)|[^ \t\r\n\#\\]+'
+    return Sym(t.value)
 
 def t_error(t): raise SyntaxError(t)
 ```
 
     Appending to metaL.py
+
+
+
+```python
+%%writefile -a test_metaL.py
+
+class TestParser:
+    
+    def setup(self):
+        self.lexer = lex.lex()
+        self.lexer.input('`symbol -01 +02.30 -04e+5 0xDeadBeef 0b1101')
+    
+    def test_parser(self):
+        assert self.lexer.token().test() == '\n<sym:`>'
+        assert self.lexer.token().test() == '\n<sym:symbol>'
+        assert self.lexer.token().test() == '\n<int:-1>'
+        assert self.lexer.token().test() == '\n<num:2.3>'
+        assert self.lexer.token().test() == '\n<num:-400000.0>'
+        assert self.lexer.token().test() == '\n<hex:0xdeadbeef>'
+        assert self.lexer.token().test() == '\n<bin:0b1101>'
+```
+
+    Appending to test_metaL.py
+
+
+
+```python
+!pytest -v test_metaL.py::TestParser
+```
+
+    [1m============================= test session starts ==============================[0m
+    platform linux -- Python 3.5.3, pytest-5.2.1, py-1.8.0, pluggy-0.13.0 -- /home/ponyatov/bloc/bin/python3
+    cachedir: .pytest_cache
+    rootdir: /home/ponyatov/bloc
+    collected 1 item                                                               [0m
+    
+    test_metaL.py::TestParser::test_parser [32mPASSED[0m[36m                            [100%][0m
+    
+    [32m[1m============================== 1 passed in 0.09s ===============================[0m
 
 
 ## Interpreter
@@ -712,6 +876,7 @@ def WORD(ctx):
     token = ctx.lexer.token()
     if token: ctx // token
     return token
+vm['`'] = WORD
 
 ## ( str:token -- some:object | notfound:token )
 def FIND(ctx):
@@ -728,14 +893,13 @@ def INTERP(ctx):
     ctx.lexer = lex.lex() ; ctx.lexer.input(ctx.pop().val)
     while True:
         if not WORD(ctx): break
-        if isinstance(ctx.top(),Symbol):
+        if isinstance(ctx.top(),Sym):
             if not FIND(ctx): raise SyntaxError(ctx.top())
         EVAL(ctx)
-        print(vm)
 
 # run commands from Jupyter as strings
 def M(cmd=''):
-    vm // String(cmd) ; INTERP(vm)
+    vm // Str(cmd) ; INTERP(vm)
 ```
 
     Appending to metaL.py
@@ -762,49 +926,14 @@ M('-01 +02.30 -4e+5 0xDeadBeef 0b1101 ? . ? \ number literals')
 ```
 
     
-    <vm:metaL> @7f2740069e10
-    	<number:-01> @7f2731ed9710
+    <vm:metaL> @7f03901ca128
+    	<int:-1> @7f03900d3278
+    	<num:2.3> @7f03900d3048
+    	<num:-400000.0> @7f03900d3438
+    	<hex:0xdeadbeef> @7f03900d3080
+    	<bin:0b1101> @7f03900d3470
     
-    <vm:metaL> @7f2740069e10
-    	<number:-01> @7f2731ed9710
-    	<number:+02.30> @7f2731ed95c0
-    
-    <vm:metaL> @7f2740069e10
-    	<number:-01> @7f2731ed9710
-    	<number:+02.30> @7f2731ed95c0
-    	<number:-4e+5> @7f2731ed9898
-    
-    <vm:metaL> @7f2740069e10
-    	<number:-01> @7f2731ed9710
-    	<number:+02.30> @7f2731ed95c0
-    	<number:-4e+5> @7f2731ed9898
-    	<number:0> @7f2731ed98d0
-
-
-
-    Traceback (most recent call last):
-
-
-      File "/home/dpon/bloc/lib/python3.5/site-packages/IPython/core/interactiveshell.py", line 3326, in run_code
-        exec(code_obj, self.user_global_ns, self.user_ns)
-
-
-      File "<ipython-input-27-58bbba0d8787>", line 2, in <module>
-        M('-01 +02.30 -4e+5 0xDeadBeef 0b1101 ? . ? \ number literals')
-
-
-      File "/home/dpon/bloc/metaL.py", line 202, in M
-        vm // String(cmd) ; INTERP(vm)
-
-
-      File "/home/dpon/bloc/metaL.py", line 196, in INTERP
-        if not FIND(ctx): raise SyntaxError(ctx.top())
-
-
-      File "<string>", line unknown
-    SyntaxError: 
-    <symbol:xDeadBeef> @7f2731ed9978
-
+    <vm:metaL> @7f03901ca128
 
 
 ## Vocabulary Compiler
@@ -818,9 +947,12 @@ M('-01 +02.30 -4e+5 0xDeadBeef 0b1101 ? . ? \ number literals')
 # metaL system
 \ line comment
 
--01 +02.30 -4e+5 0xDeadBeef 0b1101 ? . ? \ number literals
+`symbol -01 +02.30 -4e+5 0xDeadBeef 0b1101 ? . ? \ number literals
 
 ```
+
+    Overwriting metaL.ini
+
 
 
 ```python
@@ -830,5 +962,261 @@ M('-01 +02.30 -4e+5 0xDeadBeef 0b1101 ? . ? \ number literals')
 
 if __name__ == '__main__':
     with open(sys.argv[0][:-3]+'.ini') as ini: # process metaL.ini
-        M(vm,ini.read())
+        M(ini.read())
 ```
+
+    Appending to metaL.py
+
+
+
+```python
+!python metaL.py
+```
+
+    
+    <vm:metaL> @7efdafad0908
+    	<sym:symbol> @7efdafa5d240
+    	<int:-1> @7efdafa5def0
+    	<num:2.3> @7efdafa5d748
+    	<num:-400000.0> @7efdafa5d780
+    	<hex:0xdeadbeef> @7efdafa5d2e8
+    	<bin:0b1101> @7efdafa5d8d0
+    
+    <vm:metaL> @7efdafad0908
+
+
+
+```python
+%%writefile -a test_metaL.py
+
+class TestInterpreter:
+    
+    def setup(self):
+        self.lexer = lex.lex()
+
+    def test_numbers(self):
+        vm.dropall()
+        M('`symbol -01 +02.30 -4e+5 0xDeadBeef 0b1101 \ number literals')
+        assert vm.test(voc=False) == '\n<vm:metaL>\n\t<sym:symbol>\n\t<int:-1>'+\
+                                     '\n\t<num:2.3>\n\t<num:-400000.0>'+\
+                                     '\n\t<hex:0xdeadbeef>\n\t<bin:0b1101>'
+```
+
+    Appending to test_metaL.py
+
+
+
+```python
+! pytest -v test_metaL.py::TestInterpreter
+```
+
+    [1m============================= test session starts ==============================[0m
+    platform linux -- Python 3.5.3, pytest-5.2.1, py-1.8.0, pluggy-0.13.0 -- /home/ponyatov/bloc/bin/python3
+    cachedir: .pytest_cache
+    rootdir: /home/ponyatov/bloc
+    collected 1 item                                                               [0m
+    
+    test_metaL.py::TestInterpreter::test_numbers [32mPASSED[0m[36m                      [100%][0m
+    
+    [32m[1m============================== 1 passed in 0.09s ===============================[0m
+
+
+# Android
+
+[Android intro (ru) (c) mail.ru](https://www.youtube.com/playlist?list=PLrCZzMib1e9ptI7bPXFG8X5xEiCBt5qYE)
+
+![image.png](attachment:image.png)
+
+What file structures Android Studio creates on project startup? How many of these files you are changing over and over again on the next project you are starting? Can we automate it by providing a conceptual project declarative description, and then produce the Android project structure via code generation? Is it possible to make a *code fabric framework* from scratch which will totally replace almost all Java coding by **your own software specification language**?
+
+## Android application components
+
+**Activity** is a Java class that processes part of application related to View part of the MVC model.
+
+**Layout** is an XML file contains a specification of a single app screen. The app can have large amount of activities each of them is specific not only for every use case but for screen orientations, resolution and device type (TV, wearing).
+
+### ./app/src/main/AndroidManifest.xml
+
+```
+<manifest
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        <activity android:name=".MainActivity">...</activity>
+```
+
+We need here to have control on launcher icons, application name, and set of activities.
+
+To run application you must have default activity defined:
+```
+        <activity android:name=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+```
+
+### ./app/src/main/res/layout/activity_main.xml
+
+### ./app/src/main/java/io/github/ponyatov/alog/MainActivity.java
+
+```java
+public class MainActivity extends AppCompatActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+    }
+}
+```
+
+# Resources
+
+## Icons
+
+```
+app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml: XML 1.0 document, ASCII text
+app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml:       XML 1.0 document, ASCII text
+app/src/main/res/mipmap-hdpi/ic_launcher.png:             PNG image data, 72 x 72, 8-bit/color RGBA
+app/src/main/res/mipmap-hdpi/ic_launcher_round.png:       PNG image data, 72 x 72, 8-bit/color RGBA
+app/src/main/res/mipmap-mdpi/ic_launcher.png:             PNG image data, 48 x 48, 8-bit/color RGBA
+app/src/main/res/mipmap-mdpi/ic_launcher_round.png:       PNG image data, 48 x 48, 8-bit/color RGBA
+app/src/main/res/mipmap-xhdpi/ic_launcher.png:            PNG image data, 96 x 96, 8-bit/color RGBA
+app/src/main/res/mipmap-xhdpi/ic_launcher_round.png:      PNG image data, 96 x 96, 8-bit/color RGBA
+app/src/main/res/mipmap-xxhdpi/ic_launcher.png:           PNG image data, 144 x 144, 8-bit/color RGBA
+app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png:     PNG image data, 144 x 144, 8-bit/color RGBA
+app/src/main/res/mipmap-xxxhdpi/ic_launcher.png:          PNG image data, 192 x 192, 8-bit/color RGBA
+app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png:    PNG image data, 192 x 192, 8-bit/color RGBA
+```
+
+https://romannurik.github.io/AndroidAssetStudio/
+
+![image.png](attachment:image.png)
+
+# Programming learning: what is more effective?
+
+Programming learning: what is more effective -- classical books, tutorials, and video curces on YouTube, or others projects source code analisys&
+
+# Learing workflow
+
+* platforms
+  * Android
+* languages
+  * Java (Android)
+  * Python (web)
+  * C#
+  * PHP (legacy)
+* Web
+  * JavaScript
+    * Bootstrap
+    * Angylar
+    * Vue
+* data storage
+  * Postgres
+  * Queue
+    * MQTT
+    * RabbitMQ
+  * Apache stack
+    * Kaffka
+    * Redis
+    * Spark
+* technologies
+  * neural network apps
+  * execitable data structure development
+* domain
+  * small business accounting
+  * unit marketing
+* embedded
+  * Raspberry Linux
+  * IoT
+    * backend
+    * nodes
+      * Cortex-M MCU (STM32)
+  * HW design
+    * KiCAD
+    * FreeCAD
+    * FPGA
+
+
+```python
+from graphviz import *
+work = Digraph() ; work.attr(rankdir='LR')
+android = work.node('Android',shape='box',fillcolor='lightgreen',style='filled')
+java = work.node('Java',fillcolor='yellow',style='filled')
+work.edge('Android','Java',label='req')
+cs = work.node('C#')
+js = work.node('JS') ; web = work.node('Web') ; work.edge('Web','JS',label='req')
+work.edge('Android','Web',label='next')
+work.edge('Apache stack','Java',label='req')
+work.edge('Apache stack','Kaffka',label='provide')
+work.edge('Apache stack','Spark',label='provide')
+work.edge('Apache stack','Redis',label='provide')
+work.edge('IoT','Apache stack',label='req')
+work.edge('IoT','Java',label='req')
+work.edge('IoT','Android',label='req')
+work.edge('IoT','Cortex-M',label='opt') ; work.edge('STM32','Cortex-M',label='isa')
+work.edge('Java','Spring',label='opt')
+work.edge('Web','Spring',label='opt')
+work.edge('Pyhon','Flask',label='opt') ; work.edge('Flask','Web',label='provide')
+work.edge('Pyhon','Django',label='opt') ; work.edge('Django','Web',label='provide')
+work
+```
+
+
+
+
+![svg](output_133_0.svg)
+
+
+
+#### C# stays on the ass-side of moon
+
+It looks like C# is not needed, saying more precisely -- C# is required only for legacy systems to be integrated with modern software infrastructure.
+
+If we think about legacy raking, we still need to know it very deep with all frameworks included, just to be ready to adapt and reborn software written by ancients.
+
+
+```python
+
+```
+
+
+```python
+
+```
+
+### Android first
+
+**Android is the first-stage platform for the newbie freelancer** as it provides:
+* live money is sent you directly on every install
+* widest user audience -- almost anybody has a mobile phone in a pocket, and **your phone is always with you**
+* **Java** as a **req**uired technology
+
+
+# WASM interpreter machine in Python
+
+#### (c) David Beazley
+
+https://www.youtube.com/watch?v=r-A78RgMhZU
+
+# **11:11** gym for programmers
+
+https://www.youtube.com/watch?v=2mtjzAj34ZA
+    
+You show a gym room through all the video. Do you know some statical & calisthenics complex adapted for programmer what you can do in an office right near the table? I'm moving to hardcore freelance so having a regular short pauses is critical for eye and spine savings.
+
+I'm experimenting with doing a single very short and simple exercise with **11:11**min interval over all day. Looks comfortable --- it does not break my thinking flow, and my eyes do not leak at the end of the day. What I want now is extending my set with more exercise types doesn't require anything: no space, no weights, only the gravity and kickass timer on the fridge.
+
+**11:11** is the interval I feel optimal: it is not too long leaving my muscles warm, and it can't be shorter as the main work must be done. (a single short exercise per period not longer than one minute)
+
+* https://www.facebook.com/1111tdx/videos/1018346341636965/?v=1018346341636965
+
+# Android model
+
+* Manifest `http://localhost:8889/notebooks/bloc.ipynb`
+* Activity `./app/src/main/java/io/github/ponyatov/alog/MainActivity.java`
+  * Fragment
+* Layout `./app/src/main/res/layout/activity_main.xml`
+* Icon (set) `./app/src/main/res/mipmap-*dpi/ic_launcher[_round].png`
