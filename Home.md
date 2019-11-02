@@ -50,6 +50,7 @@ In practice, the techniques and capabilities of the frame model and object-orien
 %%writefile metaL.py
 
 import os,sys
+import tempfile
 from graphviz import Digraph
 ```
 
@@ -92,7 +93,7 @@ Factically, we don't need any text programming languages at all, as these object
 
 # class Frame:
 
-    # dump and plot
+    # dump
     
     # callback for print
     def __repr__(self):
@@ -120,12 +121,59 @@ Factically, we don't need any text programming languages at all, as these object
         header = '%s<%s:%s>' % (prefix,self.type,self._val())
         if not test: header += ' @%x' % id(self)
         return header
-    # pad tree with tabs with given depth
+    # tree dump padding
     def _pad(self,depth):
         return '\n' + '\t' * depth
-    # .val can be non-string and must be overloaded in some frame classes
+    # .val dump must be tunable for strings, numbers,..
     def _val(self):
         return '%s' % self.val
+```
+
+    Appending to metaL.py
+
+
+## Frame plotting viz `graphviz`
+
+* https://pypi.org/project/graphviz/
+* https://graphviz.readthedocs.io/en/stable/manual.html
+* https://graphviz.readthedocs.io/en/stable/examples.html
+
+
+```python
+%%writefile -a metaL.py
+
+# class Frame:
+
+    # plot
+    
+    def plot(self,dot=None,depth=0,parent=None,link='',color='black',xdot=False):
+        # init in recursion root
+        if not dot: dot = Digraph(format='dot',graph_attr={'rankdir':'LR'})
+        # nodes must be linked by id(node) only
+        dot.node("%s"%id(self),label='%s:%s'%(self.type,self._val()),shape='rect',padding='0')
+        # draw edge if parent exists
+        if parent: dot.edge('%s'%id(parent),'%s'%id(self),color=color,label='%s'%link)
+        # infty recursion block
+        if not depth: Frame._plotted = []
+        if self in Frame._plotted: return dot
+        else: Frame._plotted.append(self)
+        # draw slots with blue
+        for i in self.slot:
+            self.slot[i].plot(dot,depth+1,parent=self,link=i,color='blue')
+        # draw nests with red and number index
+        idx = 0
+        for j in self.nest:
+            j.plot(dot,depth+1,parent=self,link=idx,color='red'); idx += 1
+        # plot in recursion root
+        if not depth:
+            if xdot:
+                with tempfile.NamedTemporaryFile(prefix='plot',suffix='.dot',dir='.',delete=None) as tf:
+                    tf.write(dot.pipe()) ; tf.close()
+                    os.system('xdot %s' % tf.name)
+                    os.remove(tf.name)
+        # return plot for Jupyter
+        return dot
+
 ```
 
     Appending to metaL.py
@@ -138,20 +186,29 @@ Factically, we don't need any text programming languages at all, as these object
 # class Frame:
 
     # operators
-    
+
     # A[key]
     def __getitem__(self,key):
         return self.slot[key]
     # A[key] = B
     def __setitem__(self,key,that):
-        self.slot[key] = that ; return self
+        if isinstance(that,Frame): self.slot[key] = that
+        elif callable(that): self.slot[key] = Cmd(that)
+        else: raise TypeError(that)
+        return self
     # A << B --> A[B.val] = B
     def __lshift__(self,that):
-        self[that.val] = that ; return self
+        if isinstance(that,Frame): self[that.val] = that
+        elif callable(that): self[that.__name__] = Cmd(that)
+        else: raise TypeError(that)
+        return self
     # A // B
     def __floordiv__(self,that):
-        self.nest.append(that) ; return self
-
+        if isinstance(that,Frame): self.nest.append(that)
+        elif isinstance(that,int): self.nest.append(Int(that))
+        elif isinstance(that,str): self.nest.append(Str(that))
+        else: raise TabError(that)
+        return self
 ```
 
     Appending to metaL.py
@@ -222,9 +279,9 @@ print( Frame('Hello') // Frame('World') << Frame('slot') )
 ```
 
     
-    <frame:Hello> @7f039060aa90
-    	slot = <frame:slot> @7f039060ab70
-    	<frame:World> @7f039060ab00
+    <frame:Hello> @7f5bc2110048
+    	slot = <frame:slot> @7f5bc21107f0
+    	<frame:World> @7f5bc2110710
 
 
 It is not good to use the sample code as above to show how some software library works. The widely adopted method, which is required to write any production software is testing. Tests also show every feature of a library, how to use it, how not to use it, what preparations must be done, and what input formats are needed.
@@ -271,7 +328,7 @@ class TestFrame:
     test_metaL.py::TestFrame::test_hello [32mPASSED[0m[36m                              [ 66%][0m
     test_metaL.py::TestFrame::test_operators [32mPASSED[0m[36m                          [100%][0m
     
-    [32m[1m============================== 3 passed in 0.08s ===============================[0m
+    [32m[1m============================== 3 passed in 0.11s ===============================[0m
 
 
 ## Why Python? What about the technology stack
@@ -352,7 +409,7 @@ dot
 
 
 
-![svg](output_43_0.svg)
+![svg](output_46_0.svg)
 
 
 
@@ -407,7 +464,7 @@ dot
 
 
 
-![svg](output_45_0.svg)
+![svg](output_48_0.svg)
 
 
 
@@ -424,7 +481,8 @@ Short names were selected to make dumps readable on the tiny LCD text screens (s
 # `Primitive` scalar data types
 # close to low-level (hardware or implementation language)
 class Prim(Frame):
-    def eval(self,ctx): # to itself
+    # all primitives evaluates to itself
+    def eval(self,ctx):
         ctx // self
 
 # `Symbol` names other objects
@@ -677,13 +735,9 @@ class Cmd(Active):
 # context = virtual machine
 # represents FORTH-like execution context: vocabulary + stack + set of commands works over VM state
 class VM(Active):
-    ## operator methods specially dedicated for wrapping Python functions
-    def __setitem__(self,key,F):
-        if callable(F): self[key] = Cmd(F) ; return self
-        else: return Active.__setitem__(self,key,F)
-    def __lshift__(self,F):
-        if callable(F): return self << Cmd(F)
-        else: return Active.__lshift__(self,F)
+    ## VM evals to itself without nested computation
+    def eval(self,ctx):
+        ctx // self
 
 # `Sequence`: every element in nest[] executes one by one on a single provided context
 class Seq(Active,Vector): pass
@@ -724,9 +778,9 @@ print(vm)
 ```
 
     
-    <vm:metaL> @7f8d087470f0
-    	vm = <vm:metaL> @7f8d087470f0 _/
-    	BYE = <cmd:BYE> @7f8d08756a20
+    <vm:metaL> @7f57d7deaac8
+    	BYE = <cmd:BYE> @7f57d7d91ef0
+    	vm = <vm:metaL> @7f57d7deaac8 _/
 
 
 ## Debug
@@ -735,7 +789,7 @@ print(vm)
 ```python
 %%writefile -a metaL.py
 
-# debug
+## debug
 
 # ? ( -- ) print current VM stack and continue execution
 def Q(ctx): print(ctx.dump(voc=False))
@@ -744,6 +798,41 @@ vm['?'] = Q
 # ?? ( -- ) print full VM state and stop the system
 def QQ(ctx): print(ctx) ; BYE(ctx)
 vm['??'] = QQ
+
+# w? ( -- ) dump VM state without exit
+def QW(ctx): print(ctx.dump(voc=True))
+vm['?w'] = QW
+```
+
+    Appending to metaL.py
+
+
+## Manipulations
+
+
+```python
+%%writefile -a metaL.py
+
+## manipulations
+
+def EQ(ctx): addr = ctx.pop() ; ctx[addr.val] = ctx.pop()
+vm['='] = EQ
+```
+
+    Appending to metaL.py
+
+
+# EDS Plotting
+
+
+```python
+%%writefile -a metaL.py
+
+## plot
+
+## ( a -- ) plot a
+def Qp(ctx): ctx.pop().plot(xdot=True)
+vm['?p'] = Qp
 ```
 
     Appending to metaL.py
@@ -755,7 +844,7 @@ vm['??'] = QQ
 ```python
 %%writefile -a metaL.py
 
-# stack operations
+## stack operations
 
 # . ( a b c -- ) drop all data from the stack
 def DOT(ctx): ctx.dropall()
@@ -785,14 +874,32 @@ The difference is a user use case: you will not break your hands with hours of a
 ```python
 %%writefile -a metaL.py
 
-# no-syntax parser
+## no-syntax parser
 
 import ply.lex as lex
 
-tokens = ['sym','num','int','hex','bin']
+tokens = ['sym','str','num','int','hex','bin']
 
 t_ignore = ' \t\r\n'
 t_ignore_comment = r'[\#\\].*'
+
+# string parsing
+
+states = (('str','exclusive'),)
+
+t_str_ignore = ''
+
+def t_str(t):
+    r"'"
+    t.lexer.push_state('str') ; t.lexer.string = ''
+def t_str_str(t):
+    r"'"
+    t.lexer.pop_state() ; return Str(t.lexer.string)
+def t_str_any(t):
+    r"."
+    t.lexer.string += t.value
+
+# other tokens
 
 def t_hex(t):
     r'0x[0-9a-fA-F]+'
@@ -818,7 +925,7 @@ def t_sym(t):
     r'(`)|[^ \t\r\n\#\\]+'
     return Sym(t.value)
 
-def t_error(t): raise SyntaxError(t)
+def t_ANY_error(t): raise SyntaxError(t)
 ```
 
     Appending to metaL.py
@@ -860,7 +967,7 @@ class TestParser:
     
     test_metaL.py::TestParser::test_parser [32mPASSED[0m[36m                            [100%][0m
     
-    [32m[1m============================== 1 passed in 0.09s ===============================[0m
+    [1m[32m============================== 1 passed in 0.12s ===============================[0m
 
 
 ## Interpreter
@@ -899,7 +1006,7 @@ def INTERP(ctx):
 
 # run commands from Jupyter as strings
 def M(cmd=''):
-    vm // Str(cmd) ; INTERP(vm)
+    vm // cmd ; INTERP(vm)
 ```
 
     Appending to metaL.py
@@ -914,6 +1021,10 @@ With M() calls you now able to run metaL commands right in Jupyter notebook
 from metaL import *
 ```
 
+    The autoreload extension is already loaded. To reload it, use:
+      %reload_ext autoreload
+
+
 
 ```python
 ! touch metaL.py
@@ -926,14 +1037,14 @@ M('-01 +02.30 -4e+5 0xDeadBeef 0b1101 ? . ? \ number literals')
 ```
 
     
-    <vm:metaL> @7f03901ca128
-    	<int:-1> @7f03900d3278
-    	<num:2.3> @7f03900d3048
-    	<num:-400000.0> @7f03900d3438
-    	<hex:0xdeadbeef> @7f03900d3080
-    	<bin:0b1101> @7f03900d3470
+    <vm:metaL> @7f5bc21419e8
+    	<int:-1> @7f5bc2143b38
+    	<num:2.3> @7f5bc2143b70
+    	<num:-400000.0> @7f5bc2143978
+    	<hex:0xdeadbeef> @7f5bc21119b0
+    	<bin:0b1101> @7f5bc2459320
     
-    <vm:metaL> @7f03901ca128
+    <vm:metaL> @7f5bc21419e8
 
 
 ## Vocabulary Compiler
@@ -956,6 +1067,31 @@ M('-01 +02.30 -4e+5 0xDeadBeef 0b1101 ? . ? \ number literals')
 
 
 ```python
+%%writefile -a metaL.ini
+
+'string\n\tparsing' ? .
+```
+
+    Appending to metaL.ini
+
+
+
+```python
+%%writefile -a metaL.ini
+
+\ `1 `2 `3 vm ?p \ plot system graph diagram
+```
+
+    Appending to metaL.ini
+
+
+```
+<vm:metaL> @7fbdb8548c18
+        <str:string\n\tparsing> @7fbdb84d86d8
+```
+
+
+```python
 %%writefile -a metaL.py
 
 # system init
@@ -974,15 +1110,18 @@ if __name__ == '__main__':
 ```
 
     
-    <vm:metaL> @7efdafad0908
-    	<sym:symbol> @7efdafa5d240
-    	<int:-1> @7efdafa5def0
-    	<num:2.3> @7efdafa5d748
-    	<num:-400000.0> @7efdafa5d780
-    	<hex:0xdeadbeef> @7efdafa5d2e8
-    	<bin:0b1101> @7efdafa5d8d0
+    <vm:metaL> @7f961fd82470
+    	<sym:symbol> @7f961eabca20
+    	<int:-1> @7f961eabcac8
+    	<num:2.3> @7f961eabce80
+    	<num:-400000.0> @7f961e849198
+    	<hex:0xdeadbeef> @7f961eabccc0
+    	<bin:0b1101> @7f961e8491d0
     
-    <vm:metaL> @7efdafad0908
+    <vm:metaL> @7f961fd82470
+    
+    <vm:metaL> @7f961fd82470
+    	<str:string\n\tparsing> @7f961eabcac8
 
 
 
@@ -1167,7 +1306,7 @@ work
 
 
 
-![svg](output_133_0.svg)
+![svg](output_143_0.svg)
 
 
 
@@ -1176,16 +1315,6 @@ work
 It looks like C# is not needed, saying more precisely -- C# is required only for legacy systems to be integrated with modern software infrastructure.
 
 If we think about legacy raking, we still need to know it very deep with all frameworks included, just to be ready to adapt and reborn software written by ancients.
-
-
-```python
-
-```
-
-
-```python
-
-```
 
 ### Android first
 
@@ -1220,3 +1349,85 @@ I'm experimenting with doing a single very short and simple exercise with **11:1
   * Fragment
 * Layout `./app/src/main/res/layout/activity_main.xml`
 * Icon (set) `./app/src/main/res/mipmap-*dpi/ic_launcher[_round].png`
+
+# KiCAD addon writing
+
+```sh
+ponyatov@debian:~$ cd EDA
+ponyatov@debian:~/EDA$ LD_LIBRARY_PATH=_install/lib _install/bin/pcbnew 
+```
+
+`Tools/Scripting Console`
+
+```py
+from pcbnew import *
+
+b = GetBoard()
+print(b)
+```
+```
+<pcbnew.BOARD; proxy of <Swig Object of type 'BOARD *' at 0x7f3ae2f5b7e0> >
+```
+
+https://kicad-source-mirror.readthedocs.io/en/latest/Documentation/development/pcbnew-plugins/
+
+Plugins support regarding online manipulation of board projects is available for Pcbnew are called `Action Plugins` placed in `\share\kicad\scripting\plugins`. KiCad supports 
+* footprint wizard plugins and 
+* action plugins.
+
+# GUI subsystem
+
+
+```python
+%%writefile metaLgui.py
+
+## any GUI element
+class GUI(Frame): pass
+
+def _GUI(ctx): vm['GUI'] = GUI(ctx.val)
+vm['GUI'] = _GUI
+```
+
+    Overwriting metaLgui.py
+
+
+
+```python
+%%writefile metaLgui.ini
+
+\ first call initializes GUI subsystem
+GUI
+```
+
+    Overwriting metaLgui.ini
+
+
+# galvanic
+## `metaL`ization runtime framework
+
+(c) Dmitry Ponyatov <<dponyatov@gmail.com>> MIT 2019
+
+github: https://github.com/ponyatov/galvanic
+
+It is not required to write software in metaL from scratch. The more convenient and easy way is *integrating homoiconic runtime into any existing software* system gently step by step. It is some sort of refactoring when you wrap tiny pieces of code into frames, which adds the first reflection, then the ability to make scripting commands, and finally, provide full support for methods of object graph programming in `metaL` in a dynamic manner. Making such metaL injection which I call **galvanization**, you are adding tiny layers of `metaL` above existing software which stays under active use in production.
+
+## EOG: Executable Object Graph
+
+EOG is a special case of EDS: Executable Data Structure which represents any program and any data in a form of homoiconic directed graphs.
+
+## PROcrastination
+
+https://bitbucket.org/ponyatov/pro/src/ponyatov/
+
+
+```python
+vm.dropall() // 1 // 2 // 3
+vm.plot()
+```
+
+
+
+
+![svg](output_169_0.svg)
+
+
