@@ -150,7 +150,7 @@ Factically, we don't need any text programming languages at all, as these object
         # init in recursion root
         if not dot: dot = Digraph(format='dot',graph_attr={'rankdir':'LR'})
         # nodes must be linked by id(node) only
-        dot.node("%s"%id(self),label='%s:%s'%(self.type,self._val()),shape='rect',padding='0')
+        dot.node("%s"%id(self),label='%s:%s'%(self.type,self._val()))
         # draw edge if parent exists
         if parent: dot.edge('%s'%id(parent),'%s'%id(self),color=color,label='%s'%link)
         # infty recursion block
@@ -279,9 +279,9 @@ print( Frame('Hello') // Frame('World') << Frame('slot') )
 ```
 
     
-    <frame:Hello> @7f5bc2110048
-    	slot = <frame:slot> @7f5bc21107f0
-    	<frame:World> @7f5bc2110710
+    <frame:Hello> @7f5bc2333438
+    	slot = <frame:slot> @7f5bc2333780
+    	<frame:World> @7f5bc2333cf8
 
 
 It is not good to use the sample code as above to show how some software library works. The widely adopted method, which is required to write any production software is testing. Tests also show every feature of a library, how to use it, how not to use it, what preparations must be done, and what input formats are needed.
@@ -328,7 +328,7 @@ class TestFrame:
     test_metaL.py::TestFrame::test_hello [32mPASSED[0m[36m                              [ 66%][0m
     test_metaL.py::TestFrame::test_operators [32mPASSED[0m[36m                          [100%][0m
     
-    [32m[1m============================== 3 passed in 0.11s ===============================[0m
+    [1m[32m============================== 3 passed in 0.09s ===============================[0m
 
 
 ## Why Python? What about the technology stack
@@ -632,6 +632,42 @@ transforms to **executable data structure** which can both represent “code” 
 
 ![image.png](attachment:image.png)
 
+
+```python
+%%writefile -a metaL.py
+
+## metaprogramming
+class Meta(Frame): pass
+class Module(Meta): pass
+class Fn(Meta): pass
+class Var(Meta): pass
+class Type(Meta): pass
+```
+
+    Appending to metaL.py
+
+
+
+```python
+from metaL import *
+
+m_fib = Module('fibonacci')
+
+fib = Fn('fib') 
+_fib = Fn('_fib') 
+n = Var('n') ; fib['attr'] = n ; _fib['attr'] = n
+n['type'] = fib['ret'] = _fib['ret'] = Type('int')
+m_fib << fib << _fib
+m_fib.plot()
+```
+
+
+
+
+![svg](output_67_0.svg)
+
+
+
 ## *Homoiconic* programming system
 
 **Homoiconicity** is a property of a programming language in which *any program is* **simultaneously**
@@ -778,9 +814,9 @@ print(vm)
 ```
 
     
-    <vm:metaL> @7f57d7deaac8
-    	BYE = <cmd:BYE> @7f57d7d91ef0
-    	vm = <vm:metaL> @7f57d7deaac8 _/
+    <vm:metaL> @7f7df3a92da0
+    	BYE = <cmd:BYE> @7f7df27d4e48
+    	vm = <vm:metaL> @7f7df3a92da0 _/
 
 
 ## Debug
@@ -967,7 +1003,7 @@ class TestParser:
     
     test_metaL.py::TestParser::test_parser [32mPASSED[0m[36m                            [100%][0m
     
-    [1m[32m============================== 1 passed in 0.12s ===============================[0m
+    [32m[1m============================== 1 passed in 0.09s ===============================[0m
 
 
 ## Interpreter
@@ -1037,14 +1073,14 @@ M('-01 +02.30 -4e+5 0xDeadBeef 0b1101 ? . ? \ number literals')
 ```
 
     
-    <vm:metaL> @7f5bc21419e8
-    	<int:-1> @7f5bc2143b38
-    	<num:2.3> @7f5bc2143b70
-    	<num:-400000.0> @7f5bc2143978
-    	<hex:0xdeadbeef> @7f5bc21119b0
-    	<bin:0b1101> @7f5bc2459320
+    <vm:metaL> @7f5bc213d6a0
+    	<int:-1> @7f5bc2448128
+    	<num:2.3> @7f5bc213d7b8
+    	<num:-400000.0> @7f5bc213dbe0
+    	<hex:0xdeadbeef> @7f5bc24485f8
+    	<bin:0b1101> @7f5bc2110940
     
-    <vm:metaL> @7f5bc21419e8
+    <vm:metaL> @7f5bc213d6a0
 
 
 ## Vocabulary Compiler
@@ -1110,18 +1146,18 @@ if __name__ == '__main__':
 ```
 
     
-    <vm:metaL> @7f961fd82470
-    	<sym:symbol> @7f961eabca20
-    	<int:-1> @7f961eabcac8
-    	<num:2.3> @7f961eabce80
-    	<num:-400000.0> @7f961e849198
-    	<hex:0xdeadbeef> @7f961eabccc0
-    	<bin:0b1101> @7f961e8491d0
+    <vm:metaL> @7fc6017dc128
+    	<sym:symbol> @7fc601761978
+    	<int:-1> @7fc601761be0
+    	<num:2.3> @7fc601761f98
+    	<num:-400000.0> @7fc6014e20f0
+    	<hex:0xdeadbeef> @7fc601761cc0
+    	<bin:0b1101> @7fc6014e2128
     
-    <vm:metaL> @7f961fd82470
+    <vm:metaL> @7fc6017dc128
     
-    <vm:metaL> @7f961fd82470
-    	<str:string\n\tparsing> @7f961eabcac8
+    <vm:metaL> @7fc6017dc128
+    	<str:string\n\tparsing> @7fc601761be0
 
 
 
@@ -1157,7 +1193,7 @@ class TestInterpreter:
     
     test_metaL.py::TestInterpreter::test_numbers [32mPASSED[0m[36m                      [100%][0m
     
-    [32m[1m============================== 1 passed in 0.09s ===============================[0m
+    [32m[1m============================== 1 passed in 0.17s ===============================[0m
 
 
 # Android
@@ -1306,7 +1342,7 @@ work
 
 
 
-![svg](output_143_0.svg)
+![svg](output_145_0.svg)
 
 
 
@@ -1428,6 +1464,6 @@ vm.plot()
 
 
 
-![svg](output_169_0.svg)
+![svg](output_171_0.svg)
 
 
